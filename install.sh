@@ -38,7 +38,7 @@ FAILED=0
 
 echo "windows-runner in: $ROOT"
 
-# ------------------------------------------------------------------ setup
+# setup
 # Missing pieces = this is a fresh git clone (or an interrupted setup).
 needs_setup() {
     [[ -x "$ROOT/runtime/rootfs/usr/bin/bash" && -f "$ROOT/runtime/wine/proton" \
@@ -99,7 +99,7 @@ if needs_setup; then
     find "$ROOT/logs" "$ROOT/tmp" -mindepth 1 ! -name .keep -exec rm -rf {} + 2>/dev/null
 fi
 
-# ------------------------------------------------------------------ host checks
+# host checks
 echo
 echo "Host checks:"
 [[ "$(uname -m)" == x86_64 ]] && ok "x86_64 CPU" || fail "x86_64 CPU required (found $(uname -m))"
@@ -112,7 +112,7 @@ if command -v bwrap >/dev/null 2>&1; then
         fail "bwrap cannot create a sandbox (user namespaces disabled or restricted by AppArmor)"
     fi
 else
-    fail "bubblewrap missing — Debian/Ubuntu: sudo apt install bubblewrap | Fedora: sudo dnf install bubblewrap | Arch: sudo pacman -S bubblewrap"
+    fail "bubblewrap missing - Debian/Ubuntu: sudo apt install bubblewrap | Fedora: sudo dnf install bubblewrap | Arch: sudo pacman -S bubblewrap"
 fi
 
 fs="$(stat -f -c %T "$ROOT" 2>/dev/null)"
@@ -142,7 +142,7 @@ for f in runtime/rootfs/usr/bin/bash runtime/wine/proton prefix/pfx/system.reg; 
 done
 (( missing_rt )) || ok "runtime and Windows prefix present"
 
-# ------------------------------------------------------------------ command link
+# command link
 # Is $1 a symlink to a windows-runner launcher (this or another installation,
 # also one that was deleted meanwhile)? Only such links are ever replaced.
 is_runner_link() {

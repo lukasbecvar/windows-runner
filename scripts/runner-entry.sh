@@ -31,7 +31,7 @@ unset _v
 mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$R/data/steam" \
          "$R/cache/dxvk" "$R/cache/vkd3d" "$R/cache/mesa" "$R/cache/nvidia" 2>/dev/null
 
-# ---------------------------------------------------------------- graphics
+# graphics
 # Mesa ICDs (incl. lavapipe CPU fallback) come from the rootfs and are found
 # by the Vulkan loader automatically; NVIDIA's ICD is added on top.
 if [[ "${RUNNER_HAS_NVIDIA:-0}" == 1 ]]; then
@@ -71,7 +71,7 @@ export MESA_SHADER_CACHE_DIR="$R/cache/mesa"
 export DXVK_STATE_CACHE_PATH="$R/cache/dxvk"
 export VKD3D_SHADER_CACHE_PATH="$R/cache/vkd3d"
 
-# ---------------------------------------------------------------- Proton (no Steam)
+# Proton (no Steam)
 export STEAM_COMPAT_DATA_PATH="$R/prefix"
 export STEAM_COMPAT_CLIENT_INSTALL_PATH="$R/data/steam"
 export STEAM_COMPAT_INSTALL_PATH="${RUNNER_EXE_DIR:-$R/data}"

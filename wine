@@ -9,7 +9,7 @@
 # system Wine installation, ~/.wine or other global locations.
 set -uo pipefail
 
-# ---------------------------------------------------------------- locate ourselves
+# locate ourselves
 # readlink -f resolves symlinks to the launcher itself (e.g. ~/bin/wine -> ...),
 # so the project root is always the directory that physically contains this file.
 RUNNER_SELF="$(readlink -f -- "${BASH_SOURCE[0]}")" || { echo "[runner] error: cannot resolve launcher path" >&2; exit 125; }
@@ -55,7 +55,7 @@ Logs: $RUNNER_ROOT/logs
 EOF
 }
 
-# ---------------------------------------------------------------- arguments
+# arguments
 config_load "$RUNNER_ROOT/config/runner.toml"
 
 RUNNER_DEBUG="${RUNNER_DEBUG:-$(config_bool runtime.debug false && echo 1 || echo 0)}"
@@ -90,7 +90,7 @@ if [[ -z "$MODE" ]]; then
     MODE=run
 fi
 
-# ---------------------------------------------------------------- preflight checks
+# preflight checks
 preflight() {
     local missing=0
     BWRAP="$(config_get sandbox.bwrap '')"
@@ -138,7 +138,7 @@ explain_bwrap_failure() {
 
 preflight
 
-# ---------------------------------------------------------------- instance tracking
+# instance tracking
 # Every launcher holds a shared lock on tmp/.instances.lock while it runs. A
 # launcher that can take it exclusively (nobody else running) and finds no
 # wineserver of this runtime alive removes leftovers: empty bind-mount points
@@ -156,7 +156,7 @@ if flock -xn "$INSTANCE_FD"; then
 fi
 flock -s "$INSTANCE_FD"
 
-# ---------------------------------------------------------------- per-run state
+# per-run state
 RUN_ID="$(date +%Y%m%d-%H%M%S)-$$"
 # Generated host description files live in tmp/.host and are only replaced
 # atomically, never deleted after a run: programs started by a launcher keep
@@ -211,7 +211,7 @@ map_host_dir() {
     fi
 }
 
-# ---------------------------------------------------------------- what to run
+# what to run
 ENTRY_ARGS=()
 EXE_LABEL=""
 HOST_CWD="$(pwd -P 2>/dev/null || echo /)"
@@ -262,7 +262,7 @@ else
     SANDBOX_CWD="$MAPPED"
 fi
 
-# ---------------------------------------------------------------- logging
+# logging
 safe_label="$(printf '%s' "$EXE_LABEL" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-60)"
 LOG_FILE="$RUNNER_ROOT/logs/$RUN_ID-$safe_label.log"
 {
@@ -290,7 +290,7 @@ if [[ "$RUNNER_GPU" == nvidia && "$GPU_HAS_NVIDIA" != 1 ]]; then
     die "--runner-gpu=nvidia requested but no usable NVIDIA driver was found on the host"
 fi
 
-# ---------------------------------------------------------------- environment
+# environment
 ENV_ARGS=(
     --setenv RUNNER_DEBUG "$RUNNER_DEBUG"
     --setenv RUNNER_GPU "$RUNNER_GPU"
@@ -317,7 +317,7 @@ while IFS= read -r kv; do
     [[ "$kv" == *=* ]] && ENV_ARGS+=(--setenv "${kv%%=*}" "${kv#*=}")
 done <<< "$(config_get runtime.env '')"
 
-# ---------------------------------------------------------------- launch
+# launch
 CMD=("$BWRAP" "${BWRAP_ARGS[@]}" --clearenv "${ENV_ARGS[@]}" --chdir "$SANDBOX_CWD"
      -- /bin/bash "$C_ROOT/scripts/runner-entry.sh" "${ENTRY_ARGS[@]}")
 log_debug "bwrap command: $(printf '%q ' "${CMD[@]}")"

@@ -35,7 +35,7 @@ Based on **GE-Proton**, running in a **bubblewrap** sandbox with a bundled
 | X11 or Wayland session | Wayland via XWayland by default |
 | PipeWire (pulse) or PulseAudio | optional, for sound |
 | GPU | NVIDIA proprietary driver, any Mesa-supported AMD/Intel GPU, or none (CPU rendering) |
-| POSIX filesystem for the project directory | ext4, btrfs, xfs, … — **not** NTFS/exFAT/FAT (the prefix needs symlinks and Unix sockets) |
+| POSIX filesystem for the project directory | ext4, btrfs, xfs, ... - **not** NTFS/exFAT/FAT (the prefix needs symlinks and Unix sockets) |
 Nothing else: no Wine, no Steam, no Proton, no Vulkan or Mesa packages, no root.
 
 ### To build
@@ -210,9 +210,9 @@ The x86 Visual C++ runtimes are installed too: many 64-bit programs ship
 ## Configuration
 `config/runner.toml` (comments in the file):
 * `[runtime]` sandbox user name, working directory mode, game id, launcher mode, debug, extra environment
-* `[graphics] gpu` — auto / nvidia / mesa / cpu
-* `[access]` — which host directories programs can see
-* `[sandbox]` — bwrap path, gamepads, raw ALSA, D-Bus session bus
+* `[graphics] gpu` - auto / nvidia / mesa / cpu
+* `[access]` - which host directories programs can see
+* `[sandbox]` - bwrap path, gamepads, raw ALSA, D-Bus session bus
 * `[logs] keep`
 Never put the project's own path into the configuration.
 

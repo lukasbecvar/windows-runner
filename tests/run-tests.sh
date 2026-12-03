@@ -29,7 +29,7 @@ mkdir -p "$APPDIR"
 W="$ROOT/wine"
 run() { "$W" "$@" 2>"$SCRATCH/stderr"; }   # stdout to caller, stderr captured
 
-# ------------------------------------------------------------------ prerequisites
+# prerequisites
 if [[ ! -x "$ROOT/runtime/rootfs/usr/bin/bash" || ! -f "$ROOT/runtime/wine/proton" ]]; then
     echo "runtime not built; run build/package.sh first"; exit 1
 fi

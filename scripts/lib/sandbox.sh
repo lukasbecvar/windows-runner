@@ -112,7 +112,7 @@ sandbox_build() {
     # udev database lets SDL/Wine enumerate gamepads
     [[ -d /run/udev ]] && BWRAP_ARGS+=(--ro-bind /run/udev /run/udev)
 
-    # ---------------- devices
+    # devices
     if config_bool sandbox.input_devices true; then
         [[ -d /dev/input ]] && BWRAP_ARGS+=(--dev-bind /dev/input /dev/input)
         for f in /dev/hidraw* /dev/uinput; do
@@ -139,7 +139,7 @@ sandbox_build() {
     [[ -d /dev/snd ]] && config_bool sandbox.alsa_devices false && BWRAP_ARGS+=(--dev-bind /dev/snd /dev/snd)
     BWRAP_ARGS+=("${GPU_BWRAP_ARGS[@]}")
 
-    # ---------------- display
+    # display
     local have_display=0
     if [[ -n "${DISPLAY:-}" ]]; then
         if [[ -d /tmp/.X11-unix ]]; then
@@ -167,7 +167,7 @@ sandbox_build() {
     (( have_display )) || log_warn "no DISPLAY or WAYLAND_DISPLAY: graphical applications will not be able to open windows"
     [[ -n "${XDG_SESSION_TYPE:-}" ]] && _sb_add_env XDG_SESSION_TYPE "$XDG_SESSION_TYPE"
 
-    # ---------------- audio
+    # audio
     local have_audio=0
     if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
         if [[ -S "$XDG_RUNTIME_DIR/pulse/native" ]]; then
@@ -187,7 +187,7 @@ sandbox_build() {
     (( have_audio )) || log_debug "no PulseAudio/PipeWire socket found: audio disabled"
     _sb_add_env XDG_RUNTIME_DIR "$xdg"
 
-    # ---------------- host file access
+    # host file access
     if config_bool access.home true && [[ -n "${HOME:-}" && -d "$HOME" ]]; then
         if config_bool access.home_readonly false; then sb_bind_host "$HOME" ro
         else sb_bind_host "$HOME" rw; fi

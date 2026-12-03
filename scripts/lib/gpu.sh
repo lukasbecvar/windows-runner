@@ -54,13 +54,13 @@ gpu_detect() {
     local tmpdir; tmpdir="$(mktemp -d "$statedir/.gpu-staging.XXXXXX")" || return 1
     local d f base
 
-    # ---------------- DRM render nodes (Mesa, also needed by NVIDIA for some paths)
+    # DRM render nodes (Mesa, also needed by NVIDIA for some paths)
     if [[ -d /dev/dri ]]; then
         GPU_HAS_DRI=1
         GPU_BWRAP_ARGS+=(--dev-bind /dev/dri /dev/dri)
     fi
 
-    # ---------------- NVIDIA proprietary driver
+    # NVIDIA proprietary driver
     if [[ -e /dev/nvidiactl && -r /proc/driver/nvidia/version ]]; then
         GPU_NVIDIA_VERSION="$(head -1 /proc/driver/nvidia/version | grep -oE '[[:space:]][0-9]{3,}\.[0-9]+(\.[0-9]+)?[[:space:]]' | head -1 | tr -d '[:space:]')"
         local -A seen=()
@@ -160,7 +160,7 @@ EOF
 
     [[ -d "$tmpdir" ]] && rm -rf -- "$tmpdir"
 
-    # ---------------- summary
+    # summary
     local parts=()
     (( GPU_HAS_NVIDIA )) && parts+=("NVIDIA ${GPU_NVIDIA_VERSION:-?} (host driver)")
     if (( GPU_HAS_DRI )); then
