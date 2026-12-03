@@ -1,0 +1,371 @@
+#!/usr/bin/env bash
+# windows-runner launcher: run a Windows program with the bundled runtime.
+#
+#   ./wine [--runner-OPTION ...] PROGRAM.exe [ARGS...]
+#   ./wine [--runner-OPTION ...] winecfg|regedit|cmd|...   (Wine builtins)
+#   ./wine --runner-help
+#
+# Everything lives next to this file; nothing is read from or written to a
+# system Wine installation, ~/.wine or other global locations.
+set -uo pipefail
+
+# ---------------------------------------------------------------- locate ourselves
+# readlink -f resolves symlinks to the launcher itself (e.g. ~/bin/wine -> ...),
+# so the project root is always the directory that physically contains this file.
+RUNNER_SELF="$(readlink -f -- "${BASH_SOURCE[0]}")" || { echo "[runner] error: cannot resolve launcher path" >&2; exit 125; }
+RUNNER_ROOT="$(dirname -- "$RUNNER_SELF")"
+export RUNNER_ROOT
+
+# shellcheck source=scripts/lib/common.sh
+. "$RUNNER_ROOT/scripts/lib/common.sh"
+# shellcheck source=scripts/lib/config.sh
+. "$RUNNER_ROOT/scripts/lib/config.sh"
+# shellcheck source=scripts/lib/gpu.sh
+. "$RUNNER_ROOT/scripts/lib/gpu.sh"
+# shellcheck source=scripts/lib/sandbox.sh
+. "$RUNNER_ROOT/scripts/lib/sandbox.sh"
+
+usage() {
+    cat <<EOF
+Usage: ${0##*/} [RUNNER OPTIONS] PROGRAM [ARGUMENTS...]
+
+Runs a Windows program with the bundled runtime located in:
+  $RUNNER_ROOT
+
+PROGRAM is a path to a .exe (absolute or relative to the current directory),
+another Windows file (.msi, .bat, .lnk) or a Wine command such as
+winecfg, regedit, cmd, control, taskmgr, uninstaller.
+Everything after PROGRAM is passed to the program unchanged.
+
+Runner options (must come before PROGRAM):
+  --runner-debug          verbose Wine/Proton/DXVK logging, log mirrored to terminal
+  --runner-gpu=MODE       auto (default) | nvidia | mesa | cpu
+  --runner-workdir=MODE   caller (default: keep current directory) | exe
+  --runner-gameid=ID      umu/protonfixes game id (e.g. umu-1091500), default umu-0
+  --runner-info           show runtime, GPU and Vulkan diagnostics
+  --runner-init           create or upgrade the Windows prefix, then exit
+  --runner-kill           stop all programs running in the prefix
+  --runner-winetricks VERB...  run the bundled winetricks in the prefix
+                          (e.g. --runner-winetricks -q vcrun2022)
+  --runner-shell [CMD]    shell inside the sandbox (for debugging)
+  --runner-help           this help
+
+Environment: RUNNER_DEBUG=1, RUNNER_GPU=..., NO_COLOR=1.
+Logs: $RUNNER_ROOT/logs
+EOF
+}
+
+# ---------------------------------------------------------------- arguments
+config_load "$RUNNER_ROOT/config/runner.toml"
+
+RUNNER_DEBUG="${RUNNER_DEBUG:-$(config_bool runtime.debug false && echo 1 || echo 0)}"
+RUNNER_GPU="${RUNNER_GPU:-$(config_get graphics.gpu auto)}"
+RUNNER_WORKDIR="${RUNNER_WORKDIR:-$(config_get runtime.workdir caller)}"
+RUNNER_GAMEID="${RUNNER_GAMEID:-$(config_get runtime.gameid umu-0)}"
+MODE=""
+while (( $# )); do
+    case "$1" in
+        --runner-debug)       RUNNER_DEBUG=1 ;;
+        --runner-gpu=*)       RUNNER_GPU="${1#*=}" ;;
+        --runner-workdir=*)   RUNNER_WORKDIR="${1#*=}" ;;
+        --runner-gameid=*)    RUNNER_GAMEID="${1#*=}" ;;
+        --runner-info)        MODE=info ;;
+        --runner-init)        MODE=init ;;
+        --runner-kill)        MODE=kill ;;
+        --runner-winetricks)  MODE=winetricks; shift; break ;;
+        --runner-shell)       MODE=shell; shift; break ;;
+        --runner-help|-h|--help) usage; exit 0 ;;
+        --runner-*)           log_error "unknown runner option: $1"; usage >&2; exit "$RUNNER_EXIT_INTERNAL" ;;
+        --)                   shift; break ;;
+        *)                    break ;;
+    esac
+    shift
+done
+export RUNNER_DEBUG
+case "$RUNNER_GPU" in auto|nvidia|mesa|cpu) ;; *) die "invalid --runner-gpu value '$RUNNER_GPU' (auto|nvidia|mesa|cpu)";; esac
+case "$RUNNER_WORKDIR" in caller|exe) ;; *) die "invalid --runner-workdir value '$RUNNER_WORKDIR' (caller|exe)";; esac
+
+if [[ -z "$MODE" ]]; then
+    if (( $# == 0 )); then usage >&2; exit 2; fi
+    MODE=run
+fi
+
+# ---------------------------------------------------------------- preflight checks
+preflight() {
+    local missing=0
+    BWRAP="$(config_get sandbox.bwrap '')"
+    [[ -z "$BWRAP" ]] && BWRAP="$(command -v bwrap 2>/dev/null || true)"
+    if [[ -z "$BWRAP" || ! -x "$BWRAP" ]]; then
+        log_error "bubblewrap (bwrap) is not installed on this host."
+        log_error "  Debian/Ubuntu: sudo apt install bubblewrap   Fedora: sudo dnf install bubblewrap"
+        missing=1
+    fi
+    if [[ ! -x "$RUNNER_ROOT/runtime/rootfs/usr/bin/bash" ]]; then
+        log_error "bundled root filesystem is missing: $RUNNER_ROOT/runtime/rootfs"
+        log_error "  build it with: $RUNNER_ROOT/build/build-rootfs.sh"
+        missing=1
+    fi
+    if [[ ! -f "$RUNNER_ROOT/runtime/wine/proton" ]]; then
+        log_error "bundled Proton/Wine backend is missing: $RUNNER_ROOT/runtime/wine"
+        log_error "  install it with: $RUNNER_ROOT/build/build-wine.sh"
+        missing=1
+    fi
+    if [[ "$(uname -m)" != x86_64 ]]; then
+        log_error "this runtime requires an x86_64 host (found $(uname -m))"
+        missing=1
+    fi
+    (( missing )) && exit "$RUNNER_EXIT_INTERNAL"
+    local d
+    for d in prefix logs tmp cache data; do
+        mkdir -p "$RUNNER_ROOT/$d" 2>/dev/null || die "cannot create $RUNNER_ROOT/$d (read-only location?)"
+    done
+    [[ -w "$RUNNER_ROOT/prefix" ]] || die "$RUNNER_ROOT/prefix is not writable"
+}
+
+explain_bwrap_failure() {
+    log_error "the sandbox could not be started."
+    if [[ -r /proc/sys/kernel/unprivileged_userns_clone && "$(cat /proc/sys/kernel/unprivileged_userns_clone)" == 0 ]]; then
+        log_error "  unprivileged user namespaces are disabled (kernel.unprivileged_userns_clone=0)."
+    fi
+    if [[ -r /proc/sys/kernel/apparmor_restrict_unprivileged_userns && "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" == 1 ]]; then
+        log_error "  AppArmor restricts unprivileged user namespaces; use the distribution's /usr/bin/bwrap"
+        log_error "  (it ships an AppArmor profile that is allowed to create them)."
+    fi
+    if [[ -r /proc/sys/user/max_user_namespaces && "$(cat /proc/sys/user/max_user_namespaces)" == 0 ]]; then
+        log_error "  user.max_user_namespaces is 0."
+    fi
+}
+
+preflight
+
+# ---------------------------------------------------------------- instance tracking
+# Every launcher holds a shared lock on tmp/.instances.lock while it runs. A
+# launcher that can take it exclusively (nobody else running) and finds no
+# wineserver of this runtime alive removes leftovers: empty bind-mount points
+# in tmp/ and stale /dev/shm directories of this runner.
+exec {INSTANCE_FD}>"$RUNNER_ROOT/tmp/.instances.lock" || die "cannot open $RUNNER_ROOT/tmp/.instances.lock"
+cleanup_stale() {
+    pgrep -u "$(id -u)" -f "$C_RUNTIME/wine/files/bin/wineserver" >/dev/null 2>&1 && return 0
+    pgrep -u "$(id -u)" -f "$C_RUNTIME/wine/files/lib/wine/x86_64-unix/wine" >/dev/null 2>&1 && return 0
+    rm -rf -- "$RUNNER_ROOT/tmp/.host/.gpu-"* "$RUNNER_ROOT/tmp/.run-"* 2>/dev/null
+    find "$RUNNER_ROOT/tmp" -mindepth 1 -depth -type d -empty ! -name '.wine-*' ! -path '*/.wine-*' -delete 2>/dev/null
+    log_debug "cleaned up stale mount points in tmp/"
+}
+if flock -xn "$INSTANCE_FD"; then
+    cleanup_stale
+fi
+flock -s "$INSTANCE_FD"
+
+# ---------------------------------------------------------------- per-run state
+RUN_ID="$(date +%Y%m%d-%H%M%S)-$$"
+# Generated host description files live in tmp/.host and are only replaced
+# atomically, never deleted after a run: programs started by a launcher keep
+# running (and keep using these files) after the launcher itself has exited.
+STATEDIR="$RUNNER_ROOT/tmp/.host"
+mkdir -p "$STATEDIR" || die "cannot create $STATEDIR"
+BWRAP_PID=""
+cleanup() {
+    [[ -n "$BWRAP_PID" ]] && kill -TERM "$BWRAP_PID" 2>/dev/null
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# put_file FILE: write stdin to FILE atomically, only if the content changes
+put_file() {
+    local f="$1" t
+    t="$(mktemp "$f.XXXXXX")" || return 1
+    cat > "$t"
+    if cmp -s "$t" "$f"; then rm -f -- "$t"; else mv -f -- "$t" "$f"; fi
+}
+
+# passwd/group with just the calling user (name is fixed so the prefix does
+# not depend on who built it)
+RUNNER_USER="$(config_get runtime.username user)"
+printf '%s\n' "root:x:0:0:root:/root:/bin/bash" \
+    "$RUNNER_USER:x:$(id -u):$(id -g):$RUNNER_USER:$C_ROOT/data/home:/bin/bash" \
+    "nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin" | put_file "$STATEDIR/passwd"
+printf '%s\n' "root:x:0:" "$RUNNER_USER:x:$(id -g):" "nobody:x:65534:" | put_file "$STATEDIR/group"
+
+gpu_detect "$STATEDIR"
+sandbox_build "$RUNNER_ROOT" "$STATEDIR"
+
+# Make a host path visible in the sandbox; its in-sandbox path is stored in
+# MAPPED (not printed: this must run in the current shell so the added bind
+# mounts are kept). Normally the path stays the same; paths in locations owned
+# by the runtime (/tmp, /usr, ...) are mapped under /run/runner-ext/.
+EXT_COUNT=0
+declare -A EXT_MAP=()
+map_host_dir() {
+    local p; p="$(readlink -f -- "$1")"
+    if [[ -n "${EXT_MAP[$p]:-}" ]]; then
+        MAPPED="${EXT_MAP[$p]}"
+    elif sb_require_host_path "$p"; then
+        MAPPED="$p"
+    else
+        EXT_COUNT=$((EXT_COUNT + 1))
+        BWRAP_ARGS+=(--bind "$p" "/run/runner-ext/$EXT_COUNT")
+        EXT_MAP[$p]="/run/runner-ext/$EXT_COUNT"
+        MAPPED="/run/runner-ext/$EXT_COUNT"
+        log_debug "mapping $p -> $MAPPED"
+    fi
+}
+
+# ---------------------------------------------------------------- what to run
+ENTRY_ARGS=()
+EXE_LABEL=""
+HOST_CWD="$(pwd -P 2>/dev/null || echo /)"
+SANDBOX_CWD=""
+EXE_DIR_IN=""
+
+case "$MODE" in
+    run)
+        target="$1"; shift
+        if [[ -f "$target" ]]; then
+            target_abs="$(cd -- "$(dirname -- "$target")" && pwd -P)/$(basename -- "$target")"
+            [[ -r "$target_abs" ]] || die "cannot read $target_abs"
+            EXE_LABEL="$(basename -- "$target_abs")"
+            map_host_dir "$(dirname -- "$target_abs")"
+            exe_dir_in="$MAPPED"
+            EXE_DIR_IN="$exe_dir_in"
+            target_in="$exe_dir_in/$EXE_LABEL"
+            shopt -s nocasematch
+            if [[ "$EXE_LABEL" == *.exe || "$EXE_LABEL" == *.com || "$EXE_LABEL" == *.scr ]]; then
+                ENTRY_ARGS=(exe "$target_in" "$@")
+            else
+                ENTRY_ARGS=(file "$target_in" "$@")
+            fi
+            shopt -u nocasematch
+        elif [[ -e "$target" ]]; then
+            die "'$target' is not a regular file"
+        elif [[ "$target" == */* || "$target" =~ \.([Ee][Xx][Ee]|[Mm][Ss][Ii]|[Bb][Aa][Tt]|[Ll][Nn][Kk])$ ]]; then
+            log_error "file not found: $target"
+            log_error "  (current directory: $HOST_CWD)"
+            exit "$RUNNER_EXIT_NOT_FOUND"
+        else
+            # Wine builtin (winecfg, regedit, cmd, msiexec, ...)
+            EXE_LABEL="$target"
+            ENTRY_ARGS=(cmd "$target" "$@")
+        fi
+        ;;
+    info)  ENTRY_ARGS=(info); EXE_LABEL=info ;;
+    init)  ENTRY_ARGS=(init); EXE_LABEL=init ;;
+    kill)  ENTRY_ARGS=(kill); EXE_LABEL=kill ;;
+    winetricks) ENTRY_ARGS=(winetricks "$@"); EXE_LABEL="winetricks-${1:-}" ;;
+    shell) ENTRY_ARGS=(shell "$@"); EXE_LABEL=shell ;;
+esac
+
+if [[ "$RUNNER_WORKDIR" == exe && -n "$EXE_DIR_IN" ]]; then
+    SANDBOX_CWD="$EXE_DIR_IN"
+else
+    map_host_dir "$HOST_CWD"
+    SANDBOX_CWD="$MAPPED"
+fi
+
+# ---------------------------------------------------------------- logging
+safe_label="$(printf '%s' "$EXE_LABEL" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-60)"
+LOG_FILE="$RUNNER_ROOT/logs/$RUN_ID-$safe_label.log"
+{
+    echo "# windows-runner log"
+    echo "# date:     $(date -Is)"
+    echo "# root:     $RUNNER_ROOT"
+    echo "# backend:  $(cat "$RUNNER_ROOT/runtime/wine/version" 2>/dev/null)"
+    echo "# gpu:      $GPU_SUMMARY (mode: $RUNNER_GPU)"
+    echo "# cwd:      $HOST_CWD -> $SANDBOX_CWD"
+    printf '# command: '; printf ' %q' "${ENTRY_ARGS[@]}"; echo
+    echo
+} > "$LOG_FILE"
+
+# keep the newest N logs
+keep="$(config_get logs.keep 50)"
+if [[ "$keep" =~ ^[0-9]+$ ]] && (( keep > 0 )); then
+    ls -1t "$RUNNER_ROOT/logs/"*.log 2>/dev/null | tail -n +"$((keep + 1))" | while IFS= read -r old; do rm -f -- "$old"; done
+fi
+
+if [[ "$MODE" == run ]] && ! config_bool runtime.quiet false; then
+    log_info "$(cat "$RUNNER_ROOT/runtime/wine/version" 2>/dev/null | cut -d' ' -f2) | GPU: $GPU_SUMMARY"
+    log_info "log: $LOG_FILE"
+fi
+if [[ "$RUNNER_GPU" == nvidia && "$GPU_HAS_NVIDIA" != 1 ]]; then
+    die "--runner-gpu=nvidia requested but no usable NVIDIA driver was found on the host"
+fi
+
+# ---------------------------------------------------------------- environment
+ENV_ARGS=(
+    --setenv RUNNER_DEBUG "$RUNNER_DEBUG"
+    --setenv RUNNER_GPU "$RUNNER_GPU"
+    --setenv RUNNER_GAMEID "$RUNNER_GAMEID"
+    --setenv RUNNER_LAUNCHER "$(config_get runtime.launcher direct)"
+    --setenv RUNNER_USER "$RUNNER_USER"
+    --setenv RUNNER_EXE_DIR "${EXE_DIR_IN:-$SANDBOX_CWD}"
+    --setenv TERM "${TERM:-dumb}"
+    --setenv LANG "${LANG:-C.UTF-8}"
+)
+for kv in "${SANDBOX_ENV[@]}" "${GPU_ENV[@]}"; do
+    ENV_ARGS+=(--setenv "${kv%%=*}" "${kv#*=}")
+done
+# locale categories and a curated set of user tunables pass through
+while IFS='=' read -r name _; do
+    case "$name" in
+        LC_*|LANGUAGE|TZ|WINEDEBUG|WINEDLLOVERRIDES|WINEESYNC|WINEFSYNC|WINE_FULLSCREEN_FSR*|\
+        DXVK_*|VKD3D_*|VK_LOADER_*|PROTON_*|MANGOHUD*|SDL_*|__GL_*|__NV_*|NO_COLOR)
+            ENV_ARGS+=(--setenv "$name" "${!name}") ;;
+    esac
+done < <(env)
+# extra variables from config
+while IFS= read -r kv; do
+    [[ "$kv" == *=* ]] && ENV_ARGS+=(--setenv "${kv%%=*}" "${kv#*=}")
+done <<< "$(config_get runtime.env '')"
+
+# ---------------------------------------------------------------- launch
+CMD=("$BWRAP" "${BWRAP_ARGS[@]}" --clearenv "${ENV_ARGS[@]}" --chdir "$SANDBOX_CWD"
+     -- /bin/bash "$C_ROOT/scripts/runner-entry.sh" "${ENTRY_ARGS[@]}")
+log_debug "bwrap command: $(printf '%q ' "${CMD[@]}")"
+printf '# bwrap: %s\n\n' "$(printf '%q ' "${CMD[@]}")" >> "$LOG_FILE"
+
+case "$MODE" in
+    info|shell)
+        # interactive / diagnostic output goes straight to the terminal
+        if [[ "$MODE" == info ]]; then
+            echo "== host"
+            echo "root:     $RUNNER_ROOT"
+            echo "kernel:   $(uname -r)"
+            echo "bwrap:    $BWRAP ($("$BWRAP" --version 2>/dev/null))"
+            echo "gpu:      $GPU_SUMMARY"
+            echo "display:  ${WAYLAND_DISPLAY:+wayland:$WAYLAND_DISPLAY }${DISPLAY:+x11:$DISPLAY}"
+        fi
+        "${CMD[@]}"
+        rc=$?
+        ;;
+    *)
+        if [[ "$RUNNER_DEBUG" == 1 ]]; then
+            "${CMD[@]}" 2> >(tee -a "$LOG_FILE" >&2) &
+        else
+            "${CMD[@]}" 2>> "$LOG_FILE" &
+        fi
+        BWRAP_PID=$!
+        wait "$BWRAP_PID"
+        rc=$?
+        BWRAP_PID=""
+        ;;
+esac
+
+{ echo; echo "# exit status: $rc"; } >> "$LOG_FILE"
+
+if (( rc != 0 )); then
+    if grep -qE '^bwrap: ' "$LOG_FILE" 2>/dev/null; then
+        grep -E '^bwrap: ' "$LOG_FILE" | head -3 | while IFS= read -r l; do log_error "$l"; done
+        explain_bwrap_failure
+    elif [[ "$MODE" == run ]]; then
+        log_warn "$EXE_LABEL exited with status $rc"
+        if [[ "$RUNNER_DEBUG" != 1 ]]; then
+            # known harmless messages (Bluetooth driver, VR runtimes) are left out
+            errs="$(grep -aE '^[0-9a-f]+:err:|err:|Error|error:' "$LOG_FILE" | grep -v '^#' \
+                | grep -avE 'ZwLoadDriver failed to create driver.*winebth|err:module:hacks_init HACK|err:openxr:|OpenXR:|OpenVR:|getaddrinfo Failed to resolve your host name' \
+                | tail -n 8)"
+            [[ -n "$errs" ]] && { log_warn "last errors from the log:"; printf '%s\n' "$errs" >&2; }
+        fi
+        log_warn "full log: $LOG_FILE"
+    fi
+fi
+exit "$rc"

@@ -1,0 +1,52 @@
+# windows-runner configuration.
+# All paths here are host paths. Never put the project's own location in this
+# file: the launcher finds it by itself, so the directory can be moved freely.
+
+[runtime]
+# Name of the Linux user inside the sandbox (keeps the prefix independent of
+# the host account name).
+username = "user"
+# Working directory for programs: "caller" keeps the directory you launched
+# from, "exe" switches to the directory of the .exe (some games need this).
+workdir = "caller"
+# Game id for Proton's built-in per-game fixes (protonfixes), e.g. "umu-1091500".
+gameid = "umu-0"
+# How .exe files are started:
+#   "direct" : wine runs the program itself (console output and exit status kept)
+#   "umu"    : through Proton's umu.exe wrapper, like Steam launches games
+launcher = "direct"
+# Verbose logging (same as --runner-debug).
+debug = false
+# Do not print the "[runner] ..." banner when starting programs.
+quiet = false
+# Extra environment variables for every program, e.g. ["DXVK_HUD=fps"].
+env = []
+
+[graphics]
+# auto   : NVIDIA (host driver) / AMD / Intel (bundled Mesa), CPU as last resort
+# nvidia : NVIDIA only        mesa : AMD/Intel only        cpu : software rendering
+gpu = "auto"
+
+[access]
+# Host directories visible to Windows programs at their normal paths.
+# The current directory and the directory of the started .exe are always
+# visible. See README "Security" before changing these.
+home = true
+home_readonly = false
+paths = ["/mnt", "/media", "/run/media", "/drives", "/srv", "/data"]
+readonly_paths = []
+
+[sandbox]
+# Path to bwrap; empty = search PATH (use the distribution's package).
+bwrap = ""
+# Gamepads / joysticks (/dev/input, /dev/hidraw*).
+input_devices = true
+# Raw ALSA devices (normally not needed: audio goes through PipeWire/PulseAudio).
+alsa_devices = false
+# Expose the D-Bus session bus (notifications, screensaver inhibit). Off by
+# default: it gives programs broad access to desktop services.
+dbus_session = false
+
+[logs]
+# Number of log files to keep in logs/.
+keep = 50

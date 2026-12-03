@@ -1,0 +1,35 @@
+# ---- generated runtime (built by build/*.sh, hundreds of MB)
+/runtime/rootfs/
+/runtime/wine/
+/runtime/wine.new/
+/runtime/rootfs.new/
+/runtime/dxvk
+/runtime/vkd3d-proton
+/runtime/manifest.json
+
+# ---- per-installation state
+/prefix/
+/prefix.*/
+/logs/*
+/tmp/*
+/cache/*
+/data/*
+!/logs/.keep
+!/tmp/.keep
+!/cache/.keep
+!/data/.keep
+
+# ---- build caches and outputs
+/build/downloads/
+/build/toolchain/
+/build/work/
+/build/stamps/
+/build/release/
+/build/*.log
+/build/work-*.log
+/tests/bin/
+
+# ---- misc
+*.swp
+*~
+.directory
