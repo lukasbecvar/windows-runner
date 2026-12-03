@@ -2,9 +2,6 @@
 # Pinned versions and checksums of everything the build downloads.
 # Update deliberately; checksums come from the upstream release pages.
 
-# Version of the runner itself (used in release archive names).
-RUNNER_VERSION="0.1.0"
-
 # ---- base system (Debian, signatures verified by apt with debian-archive-keyring)
 DEBIAN_SUITE="trixie"
 DEBIAN_MIRROR="https://deb.debian.org/debian"
@@ -29,5 +26,3 @@ PROTON_GE_SHA512="ea6d7c8b0f9f1bda56d89887674491cdf23f197b23be6c559e932469c47216
 #   Roman, Courier New, Verdana, ... (Microsoft "Core fonts for the Web").
 # Wine Mono, Wine Gecko, DXVK, VKD3D-Proton are part of GE-Proton itself.
 WINDOWS_COMPONENTS="vcrun2022 vcrun2013 vcrun2012 vcrun2010 vcrun2008 corefonts"
-# Installed by build/release.sh unless --no-dotnet48 is given.
-RELEASE_EXTRA_COMPONENTS="dotnet48"

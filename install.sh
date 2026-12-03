@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
 # Install / set up windows-runner in the directory this script lives in.
 #
-# Works for both ways of getting the runner:
-#   * unpacked release archive: everything is already there; the host is
-#     only checked.
-#   * git clone: the runtime and prefix are not in git. Whatever is missing is
-#     downloaded and built here (Debian rootfs, GE-Proton, Windows prefix with
-#     VC++ 2008-2022, core fonts and .NET 4.8). Takes ~15 min and ~4 GB; the
-#     build tools are installed with sudo apt after asking.
+# The runtime and the Windows prefix are not in git. On a fresh clone this
+# downloads and builds whatever is missing (Debian rootfs, GE-Proton, Windows
+# prefix with VC++ 2008-2022, core fonts and .NET 4.8). Takes ~15 min and
+# ~4 GB; the build tools are installed with sudo apt after asking. When
+# everything is already there, it only checks the host.
 #
 #   ./install.sh                 set up what is missing, check the host
 #   ./install.sh --link [NAME]   also create ~/.local/bin/NAME (default: winrun)

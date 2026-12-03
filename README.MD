@@ -15,7 +15,7 @@ and — for NVIDIA only — the GPU driver's userspace libraries.
 ## Contents
 1. [Requirements](#requirements)
 2. [Build](#build)
-   - [Release archive and installation](#release-archive-and-installation)
+   - [Installation](#installation)
 3. [Usage](#usage)
 4. [Relocation](#relocation)
 5. [Architecture](#architecture)
@@ -65,51 +65,33 @@ Individual steps (each can be re-run; `--force` rebuilds):
 | `build/install-components.sh` | VC++ runtimes and core fonts into the prefix (see [Windows components](#windows-components)) |
 | `build/write-manifest.sh` | writes `runtime/manifest.json` (exact versions of everything bundled) |
 | `build/build-tests.sh` | compiles the Windows test programs with a MinGW toolchain kept in `build/toolchain` (never part of the runtime) |
-| `build/release.sh` | builds a clean installable archive (see below) |
 Pinned versions and checksums are in `build/versions.sh`. Downloads are cached
 in `build/downloads/` (Microsoft installers in `build/downloads/winetricks/`).
 
-### Release archive and installation
+### Installation
 ```bash
-build/release.sh                 # -> build/release/windows-runner-<version>-x86_64.tar.zst (+ .sha256)
-build/release.sh --no-dotnet48   # without .NET Framework 4.8
+git clone <repo> ~/Apps/windows-runner
+cd ~/Apps/windows-runner
+./install.sh --link      # sets everything up, then: winrun ~/Downloads/app.exe
 ```
-The release is assembled in a separate staging directory with a **fresh
-prefix**, so nothing from the working copy (settings and saves of programs you
-ran, logs, shader caches) is included. It contains the runtime, a prefix with
-VC++ 2008–2022 (x64 + x86), Microsoft core fonts, .NET Framework 4.8 and
-Windows 10 as the reported version, the build scripts and the test suite. The
-staged runner is tested before it is packed.
-Installing on a machine (no root needed, any location):
-```bash
-tar -xf windows-runner-0.1.0-x86_64.tar.zst -C ~/Apps
-~/Apps/windows-runner/install.sh            # checks bwrap, user namespaces, filesystem, GPU, audio
-~/Apps/windows-runner/install.sh --link     # optional: ~/.local/bin/winrun -> the runner
-winrun ~/Downloads/app.exe
-```
-From a git clone instead of an archive, the same script sets everything up:
-
-```bash
-git clone <repo> windows-runner && cd windows-runner
-./install.sh --link      # downloads and builds what git does not contain:
-                         # Debian rootfs, GE-Proton, prefix with VC++, fonts, .NET 4.8
-```
-
-It asks before installing the build tools with `sudo apt-get` (`--yes` skips
-the question; on non-apt systems it prints the package list), downloads about
-1.5 GB and takes about 15 minutes. `--no-dotnet48` leaves out .NET. Running
-it again only completes what is missing. On an unpacked archive it skips all
-of this and only checks the host.
-
-Updating: unpack the new archive elsewhere, or keep your `prefix/` and replace
-everything else. Uninstalling: `install.sh --unlink`, then delete the
-directory.
-
+Git contains only the scripts. On a fresh clone `install.sh` downloads and
+builds the rest: the Debian rootfs, GE-Proton and the prefix with VC++
+2008–2022 (x64 + x86), Microsoft core fonts, .NET Framework 4.8 and Windows 10
+as the reported version. It asks before installing the build tools with
+`sudo apt-get` (`--yes` skips the question; on non-apt systems it prints the
+package list), downloads about 1.5 GB and takes about 15 minutes.
+`--no-dotnet48` leaves out .NET. Running it again only completes what is
+missing; when everything is there it just checks the host (bwrap, user
+namespaces, filesystem, GPU, audio). `--link [NAME]` creates
+`~/.local/bin/winrun` (or NAME), `--unlink` removes it.
+Updating: `git pull`, then `./install.sh` (and `build/build-wine.sh --force`
+after a GE-Proton version change). Uninstalling: `./install.sh --unlink`, then
+delete the directory.
 ### Git
 Only sources are tracked (`wine`, `install.sh`, `scripts/`, `build/*.sh`,
 `config/`, `tests/src`, `tests/run-tests.sh`, `README.MD`, `LICENSE`). The runtime,
-prefix, logs, caches, downloads, toolchain and release archives are ignored
-(`.gitignore`); `build/package.sh` or `build/release.sh` recreate them.
+prefix, logs, caches, downloads and toolchain are ignored (`.gitignore`);
+`./install.sh` (or `build/package.sh`) recreates them.
 
 ## Usage
 ```bash
@@ -154,8 +136,8 @@ cp -a --reflink=auto windows-runner "/media/disk/my runtimes/"
 ```
 and keep using `<new place>/wine`. No reconfiguration. Copy with a tool that
 preserves symlinks (`cp -a`, `rsync -a`, `tar`).
-For installing on other machines use the release archive (`build/release.sh`,
-see [Release archive and installation](#release-archive-and-installation)).
+To install on another machine, clone the repository there and run
+`./install.sh` (see [Installation](#installation)).
 
 ## Architecture
 ```
@@ -220,7 +202,7 @@ see [Release archive and installation](#release-archive-and-installation)).
 | Free metric-compatible fonts (Arial, Times New Roman, … replacements; Liberation, DejaVu, Noto) | GE-Proton, Debian | backend, rootfs |
 | Visual C++ 2015–2022, 2013, 2012, 2010, 2008 (x64 **and** x86) | Microsoft download servers (`aka.ms`, `download.microsoft.com`), SHA-256 checked by winetricks | `build/install-components.sh` |
 | Microsoft core fonts (Arial, Times New Roman, Courier New, Verdana, Georgia, …) | original Microsoft installers via the winetricks mirror, SHA-256 checked | `build/install-components.sh` |
-| .NET Framework 4.8 | Microsoft download servers, SHA-256 checked | included in release builds; `build/install-components.sh --with-dotnet48` otherwise. Replaces Wine Mono; the prefix is reset to Windows 10 afterwards |
+| .NET Framework 4.8 | Microsoft download servers, SHA-256 checked | installed by `./install.sh` (unless `--no-dotnet48`), or `build/install-components.sh --with-dotnet48`. Replaces Wine Mono; the prefix is reset to Windows 10 afterwards |
 The x86 Visual C++ runtimes are installed too: many 64-bit programs ship
 32-bit installers or helper tools, and the VC++ installers themselves are
 32-bit. Add more with `./wine --runner-winetricks -q VERB`.
@@ -308,4 +290,4 @@ Last result (Kubuntu 26.04.1, kernel 7.0, RTX 4060 Laptop, driver
 | GE-Proton (Proton: BSD-3-Clause; Wine: LGPL-2.1+; DXVK: zlib; VKD3D-Proton: LGPL-2.1; dxvk-nvapi: MIT; Wine Mono: MIT and others; Wine Gecko: MPL-2.0; fonts: OFL) | see `runtime/wine/LICENSE`, `runtime/wine/LICENSE.OFL`, `runtime/wine/PATENTS.AV1` |
 | Debian packages in the rootfs | free software licenses, per package in `runtime/rootfs/usr/share/doc/*/copyright`; list in `runtime/rootfs/etc/runner-packages.tsv` |
 | NVIDIA driver | **not bundled**; used from the host |
-| Microsoft Visual C++ redistributables, core fonts, .NET | Microsoft license terms; **not part of the source repository**, downloaded from official sources on the building machine. Installing them means accepting Microsoft's terms. **Release archives contain them inside `prefix/`: use them on your own machines and do not publish them.** |
+| Microsoft Visual C++ redistributables, core fonts, .NET | Microsoft license terms; **not part of the source repository**, downloaded from official sources by `./install.sh` on each machine. Installing them means accepting Microsoft's terms. Do not publish a copy of a set-up `prefix/`. |

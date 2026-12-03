@@ -4,8 +4,8 @@
 #
 #   build/package.sh [--with-dotnet48] [--no-components] [--no-tests]
 #
-# This builds the runner in THIS directory (for development/use here).
-# For an installable archive use build/release.sh.
+# Builds the runner in THIS directory. ./install.sh calls it on a fresh
+# clone (with --with-dotnet48 --no-tests).
 . "$(dirname -- "$(readlink -f -- "$0")")/lib.sh"
 
 COMPONENTS=1 TESTS=1 COMP_ARGS=()

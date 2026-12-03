@@ -24,7 +24,6 @@
 /build/toolchain/
 /build/work/
 /build/stamps/
-/build/release/
 /build/*.log
 /build/work-*.log
 /tests/bin/
