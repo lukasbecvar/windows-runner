@@ -5,11 +5,8 @@ installation path.
 ```bash
 ./wine ~/Downloads/application.exe --some-argument
 ```
-The runtime is based on **GE-Proton** (Wine 11 + DXVK + VKD3D-Proton +
-dxvk-nvapi + per-game fixes). It runs inside a **bubblewrap** sandbox whose
-userspace is a bundled **Debian 13 (trixie)** root filesystem, so nothing is
-taken from the host distribution except the kernel, the display/audio sockets
-and — for NVIDIA only — the GPU driver's userspace libraries.
+Based on **GE-Proton**, running in a **bubblewrap** sandbox with a bundled
+**Debian 13** userspace.
 ---
 
 ## Contents
