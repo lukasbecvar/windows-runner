@@ -7,19 +7,22 @@
 # ~4 GB; the build tools are installed with sudo apt after asking. When
 # everything is already there, it only checks the host.
 #
-#   ./install.sh                 set up what is missing, check the host
-#   ./install.sh --link [NAME]   also create ~/.local/bin/NAME (default: winrun)
-#   ./install.sh --unlink [NAME] remove that link again
+#   ./install.sh                 set up what is missing, check the host and
+#                                create the command ~/.local/bin/winrun
+#   ./install.sh --link NAME     use NAME instead of winrun
+#   ./install.sh --no-link       do not create the command
+#   ./install.sh --unlink [NAME] remove the command again
 #   ./install.sh --no-dotnet48   do not install .NET Framework 4.8
 #   ./install.sh --yes           do not ask before installing build tools
 set -uo pipefail
 
 ROOT="$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")"
-LINK=0 UNLINK=0 NAME=winrun DOTNET=1 YES=0
+LINK=1 UNLINK=0 NAME=winrun DOTNET=1 YES=0
 while (( $# )); do
     case "$1" in
         --link) LINK=1; [[ "${2:-}" != "" && "${2:-}" != -* ]] && { NAME="$2"; shift; } ;;
-        --unlink) UNLINK=1; [[ "${2:-}" != "" && "${2:-}" != -* ]] && { NAME="$2"; shift; } ;;
+        --no-link) LINK=0 ;;
+        --unlink) UNLINK=1; LINK=0; [[ "${2:-}" != "" && "${2:-}" != -* ]] && { NAME="$2"; shift; } ;;
         --no-dotnet48) DOTNET=0 ;;
         -y|--yes) YES=1 ;;
         -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
@@ -139,21 +142,40 @@ for f in runtime/rootfs/usr/bin/bash runtime/wine/proton prefix/pfx/system.reg; 
 done
 (( missing_rt )) || ok "runtime and Windows prefix present"
 
-# ------------------------------------------------------------------ link
+# ------------------------------------------------------------------ command link
+# Is $1 a symlink to a windows-runner launcher (this or another installation,
+# also one that was deleted meanwhile)? Only such links are ever replaced.
+is_runner_link() {
+    [[ -L "$1" ]] || return 1
+    local t; t="$(readlink -- "$1")"
+    [[ "$t" == /* ]] || t="$(dirname -- "$1")/$t"
+    [[ "$(basename -- "$t")" == wine ]] || return 1
+    [[ ! -e "$t" || -f "$(dirname -- "$t")/scripts/runner-entry.sh" ]]
+}
+
 if (( UNLINK )); then
     l="$HOME/.local/bin/$NAME"
-    if [[ -L "$l" && "$(readlink -f "$l")" == "$ROOT/wine" ]]; then rm -f "$l" && echo && echo "removed $l"
-    else echo; echo "$l is not a link to this runner; left alone"; fi
+    echo
+    if [[ -L "$l" && "$(readlink -f "$l")" == "$ROOT/wine" ]]; then rm -f "$l" && echo "removed command $l"
+    else echo "$l is not a link to this runner; left alone"; fi
 fi
 if (( LINK )); then
+    l="$HOME/.local/bin/$NAME"
     echo
+    echo "Command:"
     if [[ "$NAME" == wine ]]; then
-        echo "refusing to name the link 'wine': it would shadow a system Wine. Use another name."
+        fail "refusing to name the command 'wine': it would shadow a system Wine (use --link OTHERNAME)"
+    elif [[ -L "$l" && "$(readlink -f "$l")" == "$ROOT/wine" ]]; then
+        ok "$NAME -> this runner ($l)"
+    elif [[ ! -e "$l" && ! -L "$l" ]] || is_runner_link "$l"; then
+        prev=""; [[ -L "$l" ]] && prev="$(readlink -- "$l")"
+        mkdir -p "$HOME/.local/bin" && ln -sfn "$ROOT/wine" "$l" && ok "$NAME -> this runner ($l)"
+        [[ -n "$prev" ]] && echo "         (previously pointed to $prev)"
     else
-        mkdir -p "$HOME/.local/bin"
-        ln -sfn "$ROOT/wine" "$HOME/.local/bin/$NAME"
-        echo "created $HOME/.local/bin/$NAME -> $ROOT/wine"
-        case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "note: add ~/.local/bin to PATH to use '$NAME' everywhere";; esac
+        warn "$l already exists and is not a windows-runner link; left alone (use --link OTHERNAME)"
+    fi
+    if [[ -L "$l" ]]; then
+        case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) warn "~/.local/bin is not in PATH: add it to use '$NAME' everywhere";; esac
     fi
 fi
 
@@ -163,5 +185,10 @@ if (( FAILED )); then
     exit 1
 fi
 echo "Ready. Examples:"
-echo "  $ROOT/wine --runner-info"
-echo "  $ROOT/wine ~/Downloads/setup.exe"
+if (( LINK )) && [[ -L "$HOME/.local/bin/$NAME" && "$(readlink -f "$HOME/.local/bin/$NAME")" == "$ROOT/wine" ]]; then
+    echo "  $NAME --runner-info"
+    echo "  $NAME ~/Downloads/setup.exe"
+else
+    echo "  $ROOT/wine --runner-info"
+    echo "  $ROOT/wine ~/Downloads/setup.exe"
+fi

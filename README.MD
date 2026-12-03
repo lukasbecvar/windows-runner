@@ -69,7 +69,7 @@ in `build/downloads/` (Microsoft installers in `build/downloads/winetricks/`).
 ```bash
 git clone <repo> ~/Apps/windows-runner
 cd ~/Apps/windows-runner
-./install.sh --link      # sets everything up, then: winrun ~/Downloads/app.exe
+./install.sh             # sets everything up, then: winrun ~/Downloads/app.exe
 ```
 Git contains only the scripts. On a fresh clone `install.sh` downloads and
 builds the rest: the Debian rootfs, GE-Proton and the prefix with VC++
@@ -79,8 +79,11 @@ as the reported version. It asks before installing the build tools with
 package list), downloads about 1.5 GB and takes about 15 minutes.
 `--no-dotnet48` leaves out .NET. Running it again only completes what is
 missing; when everything is there it just checks the host (bwrap, user
-namespaces, filesystem, GPU, audio). `--link [NAME]` creates
-`~/.local/bin/winrun` (or NAME), `--unlink` removes it.
+namespaces, filesystem, GPU, audio). It also creates the
+command `~/.local/bin/winrun` (`--link NAME` for another name, `--no-link` to
+skip, `--unlink` to remove). An existing `winrun` is replaced only if it is a
+link to a windows-runner (e.g. a previous or deleted installation), never
+another program.
 Updating: `git pull`, then `./install.sh` (and `build/build-wine.sh --force`
 after a GE-Proton version change). Uninstalling: `./install.sh --unlink`, then
 delete the directory.
