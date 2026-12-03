@@ -41,6 +41,8 @@ Runner options (must come before PROGRAM):
   --runner-gpu=MODE       auto (default) | nvidia | mesa | cpu
   --runner-workdir=MODE   caller (default: keep current directory) | exe
   --runner-gameid=ID      umu/protonfixes game id (e.g. umu-1091500), default umu-0
+  --runner-env=NAME=VALUE pass an extra environment variable to the program
+                          (repeatable)
   --runner-info           show runtime, GPU and Vulkan diagnostics
   --runner-init           create or upgrade the Windows prefix, then exit
   --runner-kill           stop all programs running in the prefix
@@ -62,12 +64,14 @@ RUNNER_GPU="${RUNNER_GPU:-$(config_get graphics.gpu auto)}"
 RUNNER_WORKDIR="${RUNNER_WORKDIR:-$(config_get runtime.workdir caller)}"
 RUNNER_GAMEID="${RUNNER_GAMEID:-$(config_get runtime.gameid umu-0)}"
 MODE=""
+EXTRA_ENV=()
 while (( $# )); do
     case "$1" in
         --runner-debug)       RUNNER_DEBUG=1 ;;
         --runner-gpu=*)       RUNNER_GPU="${1#*=}" ;;
         --runner-workdir=*)   RUNNER_WORKDIR="${1#*=}" ;;
         --runner-gameid=*)    RUNNER_GAMEID="${1#*=}" ;;
+        --runner-env=*=*)     EXTRA_ENV+=("${1#--runner-env=}") ;;
         --runner-info)        MODE=info ;;
         --runner-init)        MODE=init ;;
         --runner-kill)        MODE=kill ;;
@@ -314,6 +318,9 @@ done < <(env)
 while IFS= read -r kv; do
     [[ "$kv" == *=* ]] && ENV_ARGS+=(--setenv "${kv%%=*}" "${kv#*=}")
 done <<< "$(config_get runtime.env '')"
+for kv in "${EXTRA_ENV[@]}"; do
+    ENV_ARGS+=(--setenv "${kv%%=*}" "${kv#*=}")
+done
 
 # launch
 CMD=("$BWRAP" "${BWRAP_ARGS[@]}" --clearenv "${ENV_ARGS[@]}" --chdir "$SANDBOX_CWD"

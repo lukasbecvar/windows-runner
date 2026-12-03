@@ -116,6 +116,7 @@ Runner options go **before** the program:
 | `--runner-debug` | verbose Wine/DXVK/VKD3D logging, mirrored to the terminal |
 | `--runner-gpu=auto\|nvidia\|mesa\|cpu` | force a graphics path |
 | `--runner-workdir=caller\|exe` | working directory |
+| `--runner-env=NAME=VALUE` | pass an extra environment variable to the program (repeatable) |
 | `--runner-gameid=umu-NNN` | enable Proton's per-game fixes for a known game ([umu database](https://github.com/Open-Wine-Components/umu-database)) |
 | `--runner-info` | runtime, GPU, Vulkan and OpenGL diagnostics |
 | `--runner-init` | create/upgrade the prefix |
