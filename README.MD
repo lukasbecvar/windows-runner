@@ -67,7 +67,7 @@ in `build/downloads/` (Microsoft installers in `build/downloads/winetricks/`).
 
 ### Installation
 ```bash
-git clone <repo> ~/Apps/windows-runner
+git clone https://github.com/lukasbecvar/windows-runner.git ~/windows-runner
 cd ~/Apps/windows-runner
 ./install.sh             # sets everything up, then: winrun ~/Downloads/app.exe
 ```
