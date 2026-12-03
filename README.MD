@@ -87,6 +87,20 @@ tar -xf windows-runner-0.1.0-x86_64.tar.zst -C ~/Apps
 ~/Apps/windows-runner/install.sh --link     # optional: ~/.local/bin/winrun -> the runner
 winrun ~/Downloads/app.exe
 ```
+From a git clone instead of an archive, the same script sets everything up:
+
+```bash
+git clone <repo> windows-runner && cd windows-runner
+./install.sh --link      # downloads and builds what git does not contain:
+                         # Debian rootfs, GE-Proton, prefix with VC++, fonts, .NET 4.8
+```
+
+It asks before installing the build tools with `sudo apt-get` (`--yes` skips
+the question; on non-apt systems it prints the package list), downloads about
+1.5 GB and takes about 15 minutes. `--no-dotnet48` leaves out .NET. Running
+it again only completes what is missing. On an unpacked archive it skips all
+of this and only checks the host.
+
 Updating: unpack the new archive elsewhere, or keep your `prefix/` and replace
 everything else. Uninstalling: `install.sh --unlink`, then delete the
 directory.

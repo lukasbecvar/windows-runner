@@ -43,7 +43,8 @@ log_info "== 4/7 default prefix"
 
 if (( COMPONENTS )); then
     log_info "== 5/7 Windows components"
-    "$B/install-components.sh" "${COMP_ARGS[@]}" || log_warn "some components failed; continuing"
+    "$B/install-components.sh" "${COMP_ARGS[@]}" ||
+        die "some Windows components could not be installed; run the same command again to retry the missing ones"
 else
     log_info "== 5/7 Windows components (skipped)"
 fi

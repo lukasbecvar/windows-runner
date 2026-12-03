@@ -36,7 +36,16 @@ for v in "${VERBS[@]}"; do
         continue
     fi
     log_info "$v: installing (downloads from the official source on first use)"
-    if NO_COLOR=1 "$WINE" --runner-winetricks -q "$v" > >(sed 's/^/    /') 2>&1; then
+    # downloads occasionally fail (mirror hiccups, rate limits): retry
+    done_ok=0
+    for attempt in 1 2 3; do
+        if NO_COLOR=1 "$WINE" --runner-winetricks -q "$v" > >(sed 's/^/    /') 2>&1 &&
+           grep -qx "$v" "$WTLOG" 2>/dev/null; then
+            done_ok=1; break
+        fi
+        (( attempt < 3 )) && { log_warn "$v: attempt $attempt failed, retrying in 15 s"; sleep 15; }
+    done
+    if (( done_ok )); then
         log_info "$v: done"
     else
         log_warn "$v: FAILED (see the newest winetricks-* log in logs/)"

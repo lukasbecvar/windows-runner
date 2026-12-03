@@ -1,22 +1,30 @@
 #!/usr/bin/env bash
-# Post-install check for an unpacked windows-runner directory.
+# Install / set up windows-runner in the directory this script lives in.
 #
-# The runner needs no installation: unpack the release archive anywhere and
-# run ./wine. This script only checks the host and, optionally, puts a
-# command on your PATH.
+# Works for both ways of getting the runner:
+#   * unpacked release archive: everything is already there; the host is
+#     only checked.
+#   * git clone: the runtime and prefix are not in git. Whatever is missing is
+#     downloaded and built here (Debian rootfs, GE-Proton, Windows prefix with
+#     VC++ 2008-2022, core fonts and .NET 4.8). Takes ~15 min and ~4 GB; the
+#     build tools are installed with sudo apt after asking.
 #
-#   ./install.sh                 check host requirements
+#   ./install.sh                 set up what is missing, check the host
 #   ./install.sh --link [NAME]   also create ~/.local/bin/NAME (default: winrun)
 #   ./install.sh --unlink [NAME] remove that link again
+#   ./install.sh --no-dotnet48   do not install .NET Framework 4.8
+#   ./install.sh --yes           do not ask before installing build tools
 set -uo pipefail
 
 ROOT="$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")"
-LINK=0 UNLINK=0 NAME=winrun
+LINK=0 UNLINK=0 NAME=winrun DOTNET=1 YES=0
 while (( $# )); do
     case "$1" in
         --link) LINK=1; [[ "${2:-}" != "" && "${2:-}" != -* ]] && { NAME="$2"; shift; } ;;
         --unlink) UNLINK=1; [[ "${2:-}" != "" && "${2:-}" != -* ]] && { NAME="$2"; shift; } ;;
-        -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+        --no-dotnet48) DOTNET=0 ;;
+        -y|--yes) YES=1 ;;
+        -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
         *) echo "unknown option $1" >&2; exit 2 ;;
     esac
     shift
@@ -28,6 +36,69 @@ fail() { printf '  [FAIL] %s\n' "$*"; FAILED=1; }
 FAILED=0
 
 echo "windows-runner in: $ROOT"
+
+# ------------------------------------------------------------------ setup
+# Missing pieces = this is a fresh git clone (or an interrupted setup).
+needs_setup() {
+    [[ -x "$ROOT/runtime/rootfs/usr/bin/bash" && -f "$ROOT/runtime/wine/proton" \
+       && -f "$ROOT/prefix/pfx/system.reg" && -f "$ROOT/prefix/pfx/winetricks.log" ]] || return 0
+    local WINDOWS_COMPONENTS="" v
+    # shellcheck source=build/versions.sh
+    . "$ROOT/build/versions.sh"
+    (( DOTNET )) && WINDOWS_COMPONENTS+=" dotnet48"
+    for v in $WINDOWS_COMPONENTS; do
+        grep -qx "$v" "$ROOT/prefix/pfx/winetricks.log" || return 0
+    done
+    return 1
+}
+
+# Tools needed to build the runtime (not needed to run it).
+BUILD_CMDS=(bwrap mmdebstrap newuidmap newgidmap curl tar zstd xz sha512sum sha256sum python3)
+APT_PKGS="bubblewrap mmdebstrap uidmap debian-archive-keyring curl tar zstd xz-utils coreutils python3"
+
+install_build_tools() {
+    local missing=() c
+    for c in "${BUILD_CMDS[@]}"; do command -v "$c" >/dev/null 2>&1 || missing+=("$c"); done
+    [[ -f /usr/share/keyrings/debian-archive-keyring.gpg ]] || missing+=(debian-archive-keyring)
+    (( ${#missing[@]} == 0 )) && return 0
+
+    echo
+    echo "Build tools missing: ${missing[*]}"
+    if ! command -v apt-get >/dev/null 2>&1; then
+        echo "Install the equivalents of these Debian packages with your package manager:"
+        echo "  $APT_PKGS"
+        echo "then run ./install.sh again."
+        exit 1
+    fi
+    echo "They can be installed with:"
+    echo "  sudo apt-get install -y $APT_PKGS"
+    if (( ! YES )); then
+        read -r -p "Install them now? [Y/n] " a
+        [[ -z "$a" || "$a" == [YyAa]* ]] || { echo "Aborted."; exit 1; }
+    fi
+    # shellcheck disable=SC2086
+    sudo apt-get install -y $APT_PKGS || { echo "Installing build tools failed."; exit 1; }
+}
+
+if needs_setup; then
+    echo
+    echo "The runtime is not complete here (fresh git clone?) - setting it up."
+    echo "This downloads ~1.5 GB and takes about 15 minutes."
+    install_build_tools
+    pkg_args=(--no-tests)
+    (( DOTNET )) && pkg_args+=(--with-dotnet48)
+    echo
+    if ! "$ROOT/build/package.sh" "${pkg_args[@]}"; then
+        echo
+        echo "Setup did not finish (see the messages above; logs are in $ROOT/logs)."
+        echo "Run ./install.sh again: it continues with what is still missing."
+        exit 1
+    fi
+    # setup succeeded: leave no setup logs behind
+    find "$ROOT/logs" "$ROOT/tmp" -mindepth 1 ! -name .keep -exec rm -rf {} + 2>/dev/null
+fi
+
+# ------------------------------------------------------------------ host checks
 echo
 echo "Host checks:"
 [[ "$(uname -m)" == x86_64 ]] && ok "x86_64 CPU" || fail "x86_64 CPU required (found $(uname -m))"
@@ -64,11 +135,13 @@ else
     warn "no GPU found: programs will render on the CPU (slow)"
 fi
 
+missing_rt=0
 for f in runtime/rootfs/usr/bin/bash runtime/wine/proton prefix/pfx/system.reg; do
-    [[ -e "$ROOT/$f" ]] || fail "missing $f — incomplete archive?"
+    [[ -e "$ROOT/$f" ]] || { fail "missing $f"; missing_rt=1; }
 done
-(( FAILED )) || ok "runtime files present"
+(( missing_rt )) || ok "runtime and Windows prefix present"
 
+# ------------------------------------------------------------------ link
 if (( UNLINK )); then
     l="$HOME/.local/bin/$NAME"
     if [[ -L "$l" && "$(readlink -f "$l")" == "$ROOT/wine" ]]; then rm -f "$l" && echo && echo "removed $l"
