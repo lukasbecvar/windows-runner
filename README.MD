@@ -1,4 +1,4 @@
-# windows-runner
+# Windows runner
 A portable, self-contained runtime for running x86_64 (and 32-bit) Windows
 programs on Linux. One directory, one executable, no system Wine, no fixed
 installation path.
@@ -264,24 +264,6 @@ Last result (Kubuntu 26.04.1, kernel 7.0, RTX 4060 Laptop, driver
 | game needs a fix | find its id in the umu database and use `--runner-gameid=umu-<id>`; try `--runner-workdir=exe` |
 | everything hangs | `./wine --runner-kill` |
 | broken prefix | `./wine --runner-kill; mv prefix prefix.broken; ./wine --runner-init; build/install-components.sh` |
-
-## Known limitations
-* Tested only on Kubuntu 26.04 with an NVIDIA GPU. AMD/Intel GPUs are expected
-  to work through the bundled Mesa but have not been tested; portability to
-  other distributions has not been tested.
-* `bwrap` is a host dependency.
-* The project directory must be on a POSIX filesystem (not NTFS/exFAT/FAT).
-* Kernel-level anti-cheat does not work; the Proton EasyAntiCheat/BattlEye
-  runtimes from Steam are not included. Games that need the Steam client (DRM,
-  Steam API) do not run without it.
-* Only the new WoW64 mode is available; a few old 32-bit programs work better
-  with classic WoW64, which would require i386 Linux libraries.
-* Native Wayland (`PROTON_ENABLE_WAYLAND=1`), HDR and hybrid-graphics GPU
-  selection are passed through but untested.
-* .NET Framework 4.8 installs and registers correctly; individual .NET
-  programs have not been tested.
-* GUI programs were not checked visually by the automated tests (device
-  creation, not rendering, is tested).
 
 ## Licensing
 | Component | License |
