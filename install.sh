@@ -39,7 +39,7 @@ FAILED=0
 echo "windows-runner in: $ROOT"
 
 # setup
-# Missing pieces = this is a fresh git clone (or an interrupted setup).
+# Missing pieces = fresh clone or download (or an interrupted setup).
 needs_setup() {
     [[ -x "$ROOT/runtime/rootfs/usr/bin/bash" && -f "$ROOT/runtime/wine/proton" \
        && -f "$ROOT/prefix/pfx/system.reg" && -f "$ROOT/prefix/pfx/winetricks.log" ]] || return 0
@@ -83,7 +83,7 @@ install_build_tools() {
 
 if needs_setup; then
     echo
-    echo "The runtime is not complete here (fresh git clone?) - setting it up."
+    echo "The runtime is not set up here yet - setting it up."
     echo "This downloads ~1.5 GB and takes about 15 minutes."
     install_build_tools
     pkg_args=(--no-tests)

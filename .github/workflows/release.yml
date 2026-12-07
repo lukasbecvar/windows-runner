@@ -1,0 +1,24 @@
+name: Release archive
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create windows-runner.tar.gz
+        run: |
+          git archive --format=tar --prefix=windows-runner/ HEAD | gzip -n -9 > windows-runner.tar.gz
+          sha256sum windows-runner.tar.gz > windows-runner.tar.gz.sha256
+          tar -tzf windows-runner.tar.gz | head -20
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" windows-runner.tar.gz windows-runner.tar.gz.sha256 --clobber

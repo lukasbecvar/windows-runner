@@ -71,7 +71,13 @@ git clone https://github.com/lukasbecvar/windows-runner.git ~/windows-runner
 cd ~/Apps/windows-runner
 ./install.sh             # sets everything up, then: winrun ~/Downloads/app.exe
 ```
-Git contains only the scripts. On a fresh clone `install.sh` downloads and
+Or download `windows-runner.tar.gz` from the latest GitHub release
+(it unpacks to `windows-runner/`) and run `./install.sh` in it:
+```bash
+curl -L https://github.com/lukasbecvar/windows-runner/releases/latest/download/windows-runner.tar.gz | tar -xz -C ~/Apps
+~/Apps/windows-runner/install.sh
+```
+The repository and the release archive contain only the scripts. On a fresh clone `install.sh` downloads and
 builds the rest: the Debian rootfs, GE-Proton and the prefix with VC++
 2008–2022 (x64 + x86), Microsoft core fonts, .NET Framework 4.8 and Windows 10
 as the reported version. It asks before installing the build tools with
