@@ -15,7 +15,6 @@ vkd3d_version="$(grep -aoE '[0-9]+\.[0-9]+(\.[0-9]+)?-[0-9]+-g[0-9a-f]+' "$W/fil
 mono_version="$(ls "$W/files/share/wine/mono" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
 gecko_version="$(ls "$W/files/share/wine/gecko" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1)"
 components="$(cat "$R/prefix/pfx/winetricks.log" 2>/dev/null | grep -E '^(vcrun|dotnet|corefonts)' | sort -u)"
-
 {
 cat <<EOF
 {

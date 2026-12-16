@@ -41,8 +41,7 @@ else
     bad "prefix initialization"
 fi
 SYS32="$ROOT/prefix/pfx/drive_c/windows/system32"
-# Proton links builtin programs into the prefix with in-sandbox paths, so take
-# the real PE files from the backend.
+# Proton links builtin programs into the prefix with in-sandbox paths, so take the real PE files from the backend.
 PEDIR="$ROOT/runtime/wine/files/lib/wine/x86_64-windows"
 cp "$PEDIR/cmd.exe" "$APPDIR/test cmd.exe" 2>/dev/null
 cp "$PEDIR/whoami.exe" "$APPDIR/" 2>/dev/null

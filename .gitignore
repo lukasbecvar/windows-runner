@@ -1,4 +1,4 @@
-# ---- generated runtime (built by build/*.sh, hundreds of MB)
+# generated runtime (built by build/*.sh, hundreds of MB)
 /runtime/rootfs/
 /runtime/wine/
 /runtime/wine.new/
@@ -7,7 +7,7 @@
 /runtime/vkd3d-proton
 /runtime/manifest.json
 
-# ---- per-installation state
+# per-installation state
 /prefix/
 /prefix.*/
 /logs/*
@@ -19,7 +19,7 @@
 !/cache/.keep
 !/data/.keep
 
-# ---- build caches and outputs
+# build caches and outputs
 /build/downloads/
 /build/toolchain/
 /build/work/
@@ -28,7 +28,7 @@
 /build/work-*.log
 /tests/bin/
 
-# ---- misc
+# misc
 *.swp
 *~
 .directory

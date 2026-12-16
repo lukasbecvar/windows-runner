@@ -1,5 +1,4 @@
-/* Creates real Direct3D 9 / 11 / 12 devices and prints what it got.
- * Output lines: "d3d9 ok|fail ...", "d3d11 ok|fail ...", "d3d12 ok|fail ...". */
+/* Creates real Direct3D 9 / 11 / 12 devices and prints what it got. Output lines: "d3d9 ok|fail ...", "d3d11 ok|fail ...", "d3d12 ok|fail ...". */
 #define COBJMACROS
 #define INITGUID
 #include <stdio.h>
@@ -15,8 +14,7 @@ static void probe_dxgi(void)
     if (FAILED(CreateDXGIFactory1(&IID_IDXGIFactory1, (void **)&f))) { printf("dxgi fail\n"); return; }
     for (i = 0; IDXGIFactory1_EnumAdapters1(f, i, &a) == S_OK; i++) {
         IDXGIAdapter1_GetDesc1(a, &d);
-        printf("adapter %u: %ls (vendor 0x%04x, %u MB)\n", i, d.Description, d.VendorId,
-               (unsigned)(d.DedicatedVideoMemory >> 20));
+        printf("adapter %u: %ls (vendor 0x%04x, %u MB)\n", i, d.Description, d.VendorId, (unsigned)(d.DedicatedVideoMemory >> 20));
         IDXGIAdapter1_Release(a);
     }
     IDXGIFactory1_Release(f);
@@ -36,8 +34,7 @@ static int probe_d3d9(void)
 static int probe_d3d11(void)
 {
     ID3D11Device *dev; D3D_FEATURE_LEVEL fl;
-    HRESULT hr = D3D11CreateDevice(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, 0, NULL, 0,
-                                   D3D11_SDK_VERSION, &dev, &fl, NULL);
+    HRESULT hr = D3D11CreateDevice(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, 0, NULL, 0, D3D11_SDK_VERSION, &dev, &fl, NULL);
     if (FAILED(hr)) { printf("d3d11 fail 0x%08lx\n", hr); return 1; }
     printf("d3d11 ok feature_level=%x\n", fl);
     ID3D11Device_Release(dev);

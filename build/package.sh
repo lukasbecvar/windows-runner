@@ -31,8 +31,7 @@ log_info "== 2/7 root filesystem"
 log_info "== 3/7 backend ($PROTON_GE_VERSION: Wine, DXVK, VKD3D-Proton)"
 "$B/build-wine.sh"
 
-# Spec layout: runtime/dxvk and runtime/vkd3d-proton point at the copies
-# integrated in the backend (relative links, so relocation keeps working).
+# Spec layout: runtime/dxvk and runtime/vkd3d-proton point at the copies integrated in the backend (relative links, so relocation keeps working).
 ln -sfn wine/files/lib/wine/dxvk "$RUNNER_ROOT/runtime/dxvk.tmp" && mv -Tf "$RUNNER_ROOT/runtime/dxvk.tmp" "$RUNNER_ROOT/runtime/dxvk" 2>/dev/null ||
     { rm -rf "$RUNNER_ROOT/runtime/dxvk"; ln -s wine/files/lib/wine/dxvk "$RUNNER_ROOT/runtime/dxvk"; }
 ln -sfn wine/files/lib/wine/vkd3d-proton "$RUNNER_ROOT/runtime/vkd3d-proton.tmp" && mv -Tf "$RUNNER_ROOT/runtime/vkd3d-proton.tmp" "$RUNNER_ROOT/runtime/vkd3d-proton" 2>/dev/null ||

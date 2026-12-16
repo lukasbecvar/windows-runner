@@ -32,8 +32,7 @@ mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$R/data/steam" \
          "$R/cache/dxvk" "$R/cache/vkd3d" "$R/cache/mesa" "$R/cache/nvidia" 2>/dev/null
 
 # graphics
-# Mesa ICDs (incl. lavapipe CPU fallback) come from the rootfs and are found
-# by the Vulkan loader automatically; NVIDIA's ICD is added on top.
+# Mesa ICDs (incl. lavapipe CPU fallback) come from the rootfs and are found by the Vulkan loader automatically; NVIDIA's ICD is added on top.
 if [[ "${RUNNER_HAS_NVIDIA:-0}" == 1 ]]; then
     export VK_ADD_DRIVER_FILES="$RUNNER_NVIDIA_ICD"
     export VK_ADD_LAYER_PATH="$RUNNER_NVIDIA_LAYERS"

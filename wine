@@ -10,8 +10,7 @@
 set -uo pipefail
 
 # locate ourselves
-# readlink -f resolves symlinks to the launcher itself (e.g. ~/bin/wine -> ...),
-# so the project root is always the directory that physically contains this file.
+# readlink -f resolves symlinks to the launcher itself (e.g. ~/bin/wine -> ...), so the project root is always the directory that physically contains this file.
 RUNNER_SELF="$(readlink -f -- "${BASH_SOURCE[0]}")" || { echo "[runner] error: cannot resolve launcher path" >&2; exit 125; }
 RUNNER_ROOT="$(dirname -- "$RUNNER_SELF")"
 export RUNNER_ROOT
@@ -179,8 +178,7 @@ put_file() {
     if cmp -s "$t" "$f"; then rm -f -- "$t"; else mv -f -- "$t" "$f"; fi
 }
 
-# passwd/group with just the calling user (name is fixed so the prefix does
-# not depend on who built it)
+# passwd/group with just the calling user (name is fixed so the prefix does not depend on who built it)
 RUNNER_USER="$(config_get runtime.username user)"
 printf '%s\n' "root:x:0:0:root:/root:/bin/bash" \
     "$RUNNER_USER:x:$(id -u):$(id -g):$RUNNER_USER:$C_ROOT/data/home:/bin/bash" \

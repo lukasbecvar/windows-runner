@@ -6,8 +6,7 @@
 
 RUNNER_NAME="windows-runner"
 
-# Fixed paths *inside* the sandbox. Because these never change, nothing
-# stored in the prefix or caches depends on where the project lives on the host.
+# Fixed paths *inside* the sandbox. Because these never change, nothing stored in the prefix or caches depends on where the project lives on the host.
 C_ROOT="/run/runner"
 C_RUNTIME="$C_ROOT/runtime"
 C_PREFIX="$C_ROOT/prefix"
@@ -33,7 +32,6 @@ log_debug() {
 }
 die() { log_error "$*"; exit "${RUNNER_EXIT_INTERNAL:-125}"; }
 
-# Exit codes used by the launcher itself (chosen to not collide with common
-# application exit codes; 125-127 follow the env(1)/shell convention).
+# Exit codes used by the launcher itself (chosen to not collide with common application exit codes; 125-127 follow the env(1)/shell convention).
 RUNNER_EXIT_INTERNAL=125
 RUNNER_EXIT_NOT_FOUND=127

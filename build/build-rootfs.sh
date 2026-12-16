@@ -92,8 +92,7 @@ mmdebstrap \
 log_info "unpacking rootfs"
 rm -rf "$ROOTFS.new"
 mkdir -p "$ROOTFS.new"
-# --no-same-owner: everything becomes owned by the building user (no root needed
-# later); device nodes are not needed (bwrap provides /dev).
+# --no-same-owner: everything becomes owned by the building user (no root needed later); device nodes are not needed (bwrap provides /dev).
 tar -xf "$TARBALL" -C "$ROOTFS.new" --no-same-owner --no-same-permissions \
     --exclude='./dev/*' --delay-directory-restore 2>&1 | grep -v 'Cannot mknod' || true
 chmod -R u+rwX "$ROOTFS.new"

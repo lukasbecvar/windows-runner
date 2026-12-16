@@ -53,7 +53,8 @@ bwrap --die-with-parent \
     || die "creating default_pfx failed"
 fi
 [[ -f "$DEST.new/files/share/default_pfx/system.reg" ]] || die "default_pfx was not created"
-# The template must not contain host-specific symlinks.
+
+# the template must not contain host-specific symlinks
 find "$DEST.new/files/share/default_pfx/dosdevices" -maxdepth 1 -type l ! -name 'c:' ! -name 'z:' -delete 2>/dev/null || true
 
 # Local patch: Proton's bundled winetricks unsets WINEARCH after preparing the

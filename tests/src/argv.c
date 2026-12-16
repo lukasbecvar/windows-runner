@@ -1,5 +1,4 @@
-/* Prints every argument in brackets and the current directory; exits with
- * the number given as the first argument if it is "exit=N". */
+/* Prints every argument in brackets and the current directory; exits with the number given as the first argument if it is "exit=N". */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

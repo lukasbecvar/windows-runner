@@ -55,8 +55,7 @@ sb_bind_host() {
     SB_HOST_BINDS+=("$p")
 }
 
-# A path the user explicitly needs (cwd / exe dir): if it is reserved (e.g.
-# the EXE lives in /tmp or /usr) we cannot map it at the same location.
+# A path the user explicitly needs (cwd / exe dir): if it is reserved (e.g. the EXE lives in /tmp or /usr) we cannot map it at the same location.
 sb_require_host_path() {
     local p; p="$(readlink -f -- "$1")"
     if _sb_reserved "$p" && ! _sb_covered "$p"; then

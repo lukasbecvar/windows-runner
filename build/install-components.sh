@@ -52,8 +52,7 @@ for v in "${VERBS[@]}"; do
         failed+=("$v")
     fi
 done
-# Some installers (dotnet*) switch the prefix to an old Windows version and
-# leave it there; Proton's default is Windows 10, which modern programs need.
+# Some installers (dotnet*) switch the prefix to an old Windows version and leave it there; Proton's default is Windows 10, which modern programs need.
 if printf '%s\n' "${VERBS[@]}" | grep -q '^dotnet'; then
     log_info "restoring Windows version to Windows 10"
     NO_COLOR=1 "$WINE" --runner-winetricks -q win10 >/dev/null 2>&1 || log_warn "could not reset the Windows version"
