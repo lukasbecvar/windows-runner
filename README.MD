@@ -97,7 +97,8 @@ delete the directory.
 Only sources are tracked (`wine`, `install.sh`, `scripts/`, `build/*.sh`,
 `config/`, `tests/src`, `tests/run-tests.sh`, `README.MD`, `LICENSE`). The runtime,
 prefix, logs, caches, downloads and toolchain are ignored (`.gitignore`);
-`./install.sh` (or `build/package.sh`) recreates them.
+`./install.sh` (or `build/package.sh`) recreates them. `logs/`, `tmp/`, `cache/`
+and `data/` are created by the launcher when first needed.
 
 ## Usage
 ```bash
@@ -124,7 +125,7 @@ Runner options go **before** the program:
 | `--runner-winetricks VERB…` | run the bundled winetricks (e.g. `-q d3dx9`) |
 | `--runner-shell [CMD]` | shell inside the sandbox (debugging) |
 Exit codes of the launcher itself: `125` runtime/sandbox problem, `127` file not found, `130` interrupted.
-Each run writes `logs/<date>-<time>-<pid>-<program>.log` (the newest 50 are
+Each run writes `logs/<date>-<time>-<pid>-<program>.log` (the newest 200 are
 kept). The terminal shows a one-line summary and, if the program fails, the
 last errors from the log.
 Environment variables `WINEDEBUG`, `WINEDLLOVERRIDES`, `DXVK_*`, `VKD3D_*`,

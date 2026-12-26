@@ -10,14 +10,10 @@
 # per-installation state
 /prefix/
 /prefix.*/
-/logs/*
-/tmp/*
-/cache/*
-/data/*
-!/logs/.keep
-!/tmp/.keep
-!/cache/.keep
-!/data/.keep
+/logs/
+/tmp/
+/cache/
+/data/
 
 # build caches and outputs
 /build/downloads/

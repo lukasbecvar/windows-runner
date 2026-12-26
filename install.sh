@@ -96,7 +96,7 @@ if needs_setup; then
         exit 1
     fi
     # setup succeeded: leave no setup logs behind
-    find "$ROOT/logs" "$ROOT/tmp" -mindepth 1 ! -name .keep -exec rm -rf {} + 2>/dev/null
+    rm -rf -- "$ROOT/logs" "$ROOT/tmp"
 fi
 
 # host checks
