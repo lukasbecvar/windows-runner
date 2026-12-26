@@ -165,7 +165,7 @@ n1="$(ls "$ROOT/logs" | wc -l)"
 run "$APPDIR/test cmd.exe" /c exit 0 >/dev/null
 run "$APPDIR/test cmd.exe" /c exit 0 >/dev/null
 n2="$(ls "$ROOT/logs" | wc -l)"
-(( n2 >= n1 + 2 || n2 >= 50 )) && ok "unique log file per run" || bad "unique log file per run" "$n1 -> $n2"
+(( n2 >= n1 + 2 || n2 >= 200 )) && ok "unique log file per run" || bad "unique log file per run" "$n1 -> $n2"
 "$W" --runner-debug "$APPDIR/test cmd.exe" /c exit 0 >/dev/null 2>"$SCRATCH/dbg"
 dbglog="$(ls -1t "$ROOT"/logs/*.log | head -1)"
 if [[ "$(wc -l < "$dbglog")" -gt 30 ]] && grep -q 'debug:' "$SCRATCH/dbg"; then ok "debug logging"; else bad "debug logging" "$(wc -l < "$dbglog") lines"; fi

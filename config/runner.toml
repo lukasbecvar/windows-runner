@@ -49,4 +49,4 @@ dbus_session = false
 
 [logs]
 # Number of log files to keep in logs/.
-keep = 50
+keep = 200

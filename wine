@@ -167,12 +167,22 @@ RUN_ID="$(date +%Y%m%d-%H%M%S)-$$"
 STATEDIR="$RUNNER_ROOT/tmp/.host"
 mkdir -p "$STATEDIR" || die "cannot create $STATEDIR"
 BWRAP_PID=""
+LOG_FILE=""
 cleanup() {
     [[ -n "$BWRAP_PID" ]] && kill -TERM "$BWRAP_PID" 2>/dev/null
 }
+# on_signal NAME CODE: the launcher itself was stopped while the program ran;
+# record that in the log, since the normal exit status line is never reached
+on_signal() {
+    if [[ -n "$BWRAP_PID" && -n "$LOG_FILE" ]]; then
+        { echo; echo "# exit status: $2 (launcher stopped by SIG$1, program terminated)"; } >> "$LOG_FILE"
+    fi
+    exit "$2"
+}
 trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'on_signal INT 130' INT
+trap 'on_signal HUP 129' HUP
+trap 'on_signal TERM 143' TERM
 
 # put_file FILE: write stdin to FILE atomically, only if the content changes
 put_file() {
@@ -279,7 +289,7 @@ LOG_FILE="$RUNNER_ROOT/logs/$RUN_ID-$safe_label.log"
 } > "$LOG_FILE"
 
 # keep the newest N logs
-keep="$(config_get logs.keep 50)"
+keep="$(config_get logs.keep 200)"
 if [[ "$keep" =~ ^[0-9]+$ ]] && (( keep > 0 )); then
     ls -1t "$RUNNER_ROOT/logs/"*.log 2>/dev/null | tail -n +"$((keep + 1))" | while IFS= read -r old; do rm -f -- "$old"; done
 fi
